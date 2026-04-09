@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARS Smart Home — Light</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f4f7fb;
+    --panel: #ffffff;
+    --panel2: #f7f9fc;
+    --border: rgba(23,43,77,0.10);
+    --text: #1e293b;
+    --muted: #64748b;
+    --accent: #4f8ef7;
+    --accent2: #f7c94f;
+    --green: #16a34a;
+    --red: #ef4444;
+    --orange: #f97316;
+    --teal: #06b6d4;
+    --purple: #8b5cf6;
+    --shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(79,142,247,0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(79,142,247,0.045) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+
+  .app { display: flex; min-height: 100vh; position: relative; z-index: 1; }
+
+  .sidebar {
+    width: 64px;
+    background: rgba(255,255,255,0.78);
+    backdrop-filter: blur(10px);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; align-items: center;
+    padding: 20px 0; gap: 8px; flex-shrink: 0;
+    box-shadow: var(--shadow);
+  }
+  .sidebar-logo {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--purple));
+    color: #fff;
+    border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 14px;
+    margin-bottom: 16px;
+  }
+  .sidebar-icon {
+    width: 40px; height: 40px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background 0.2s; font-size: 18px;
+    color: var(--muted);
+  }
+  .sidebar-icon:hover { background: #eef4ff; color: var(--text); }
+  .sidebar-icon.active { background: rgba(79,142,247,0.13); color: var(--accent); }
+  .sidebar-icon.notif { position: relative; margin-top: auto; }
+  .notif-dot {
+    position: absolute; top: 6px; right: 6px;
+    width: 8px; height: 8px; background: var(--red); border-radius: 50%;
+    border: 2px solid #fff;
+  }
+
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  .header {
+    padding: 18px 28px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.78);
+    backdrop-filter: blur(10px);
+  }
+  .header-left { display: flex; flex-direction: column; gap: 2px; }
+  .header-left h1 { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600; }
+  .header-left p { font-size: 12px; color: var(--muted); }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .status-chip {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 20px;
+    background: rgba(22,163,74,0.08); border: 1px solid rgba(22,163,74,0.14);
+    font-size: 12px; color: var(--green);
+  }
+  .status-chip::before { content: ''; width: 7px; height: 7px; background: var(--green); border-radius: 50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .time-chip {
+    padding: 6px 14px; border-radius: 20px;
+    background: #fff; border: 1px solid var(--border);
+    font-size: 13px; font-weight: 500;
+  }
+
+  .content { flex: 1; padding: 24px 28px; overflow-y: auto; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px;
+    transition: border-color 0.3s, box-shadow 0.3s;
+    box-shadow: var(--shadow);
+  }
+  .card:hover { border-color: rgba(79,142,247,0.18); }
+  .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
+  .card-span2 { grid-column: span 2; }
+  .card-full { grid-column: span 3; }
+
+  .toggle {
+    position: relative; width: 44px; height: 24px;
+    cursor: pointer;
+  }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-track {
+    position: absolute; inset: 0;
+    background: #e8edf5; border-radius: 12px;
+    border: 1px solid var(--border);
+    transition: background 0.25s, border-color 0.25s;
+  }
+  .toggle input:checked ~ .toggle-track { background: var(--accent); border-color: var(--accent); }
+  .toggle-thumb {
+    position: absolute; top: 3px; left: 3px;
+    width: 16px; height: 16px; background: #fff; border-radius: 50%;
+    transition: transform 0.25s cubic-bezier(0.4,0,0.2,1);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+  }
+  .toggle input:checked ~ .toggle-track .toggle-thumb { transform: translateX(20px); }
+
+  .light-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px; border-radius: 10px;
+    border: 1px solid transparent;
+    transition: background 0.2s, border-color 0.3s;
+    margin-bottom: 6px;
+  }
+  .light-item:last-child { margin-bottom: 0; }
+  .light-item.on { background: #f4f8ff; border-color: rgba(79,142,247,0.15); }
+  .bulb-icon {
+    width: 32px; height: 32px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; background: var(--panel2);
+    transition: background 0.3s, box-shadow 0.3s;
+    flex-shrink: 0;
+  }
+  .light-item.on .bulb-icon {
+    background: rgba(247,201,79,0.18);
+    box-shadow: 0 0 12px rgba(247,201,79,0.25);
+  }
+  .light-name { flex: 1; font-size: 14px; }
+  .light-item.on .light-name { color: var(--text); }
+  .light-item:not(.on) .light-name { color: var(--muted); }
+
+  .e-node {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 4px; position: absolute;
+  }
+  .e-circle {
+    width: 64px; height: 64px; border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border: 2px solid; font-size: 10px; font-weight: 500; gap: 1px;
+  }
+  .e-circle .e-val { font-size: 13px; font-weight: 700; }
+  .e-label { font-size: 11px; color: var(--muted); }
+  .e-solar { top: 10px; left: 50%; transform: translateX(-110px); }
+  .e-solar .e-circle { border-color: var(--accent2); color: #9a6b00; background: rgba(247,201,79,0.10); }
+  .e-gas { top: 10px; right: 50%; transform: translateX(110px); }
+  .e-gas .e-circle { border-color: var(--red); color: var(--red); background: rgba(247,95,95,0.06); }
+  .e-grid { bottom: 10px; left: 50%; transform: translateX(-130px); }
+  .e-grid .e-circle { border-color: var(--purple); color: var(--purple); background: rgba(167,139,250,0.07); }
+  .e-home { bottom: 10px; right: 50%; transform: translateX(130px); }
+  .e-home .e-circle { border-color: var(--orange); color: var(--orange); background: rgba(247,154,79,0.08); border-width: 2.5px; }
+  .e-battery { bottom: 10px; left: 50%; transform: translateX(-24px); }
+  .e-battery .e-circle { border-color: var(--green); color: var(--green); background: rgba(62,207,142,0.08); width: 52px; height: 52px; }
+  .e-water { bottom: 10px; right: 50%; transform: translateX(24px); }
+  .e-water .e-circle { border-color: var(--teal); color: var(--teal); background: rgba(79,200,247,0.08); width: 52px; height: 52px; }
+
+  .temp-display { text-align: center; padding: 10px 0; }
+  .temp-big { font-family: 'Space Grotesk', sans-serif; font-size: 48px; font-weight: 700; }
+  .temp-unit { font-size: 20px; color: var(--muted); vertical-align: super; }
+  .temp-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .ac-panel {
+    border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    background: #fff;
+  }
+  .ac-header {
+    padding: 14px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .ac-header-left { display: flex; align-items: center; gap: 10px; }
+  .ac-icon {
+    width: 36px; height: 36px; border-radius: 8px;
+    background: var(--panel2); display: flex; align-items: center; justify-content: center;
+    font-size: 20px; transition: background 0.3s, box-shadow 0.3s;
+  }
+  .ac-on .ac-icon {
+    background: rgba(79,200,247,0.12);
+    box-shadow: 0 0 14px rgba(79,200,247,0.16);
+  }
+  .ac-name { font-size: 14px; font-weight: 600; }
+  .ac-room { font-size: 11px; color: var(--muted); }
+  .ac-body { padding: 16px; }
+  .ac-temp-control {
+    display: flex; align-items: center; justify-content: center; gap: 20px;
+    margin-bottom: 14px;
+  }
+  .ac-btn {
+    width: 36px; height: 36px; border-radius: 50%;
+    border: 1px solid var(--border); background: var(--panel2);
+    color: var(--text); font-size: 20px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .ac-btn:hover { background: #fff; border-color: var(--accent); color: var(--accent); }
+  .ac-setpoint { font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 700; min-width: 80px; text-align: center; }
+  .ac-setpoint .unit { font-size: 16px; color: var(--muted); }
+  .ac-modes { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .ac-mode-btn {
+    padding: 6px 14px; border-radius: 20px;
+    border: 1px solid var(--border); background: var(--panel2);
+    color: var(--muted); font-size: 12px; cursor: pointer;
+    transition: all 0.2s; font-family: 'DM Sans', sans-serif;
+  }
+  .ac-mode-btn.active { background: rgba(79,200,247,0.12); border-color: var(--teal); color: var(--teal); }
+  .ac-status-bar {
+    display: flex; align-items: center; gap: 8px; margin-top: 12px;
+    padding: 8px 12px; border-radius: 8px;
+    background: var(--panel2); font-size: 12px;
+  }
+  .ac-status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); transition: background 0.3s; }
+  .ac-on .ac-status-dot { background: var(--teal); animation: pulse 2s infinite; }
+  .ac-status-text { color: var(--muted); transition: color 0.3s; }
+  .ac-on .ac-status-text { color: var(--teal); }
+  .ac-wind { margin-left: auto; display: flex; gap: 4px; }
+  .wind-bar { width: 3px; border-radius: 2px; background: #d7e1f0; transition: background 0.3s, height 0.3s; }
+  .ac-on .wind-bar { background: var(--teal); }
+  .wind-bar:nth-child(1) { height: 8px; } .wind-bar:nth-child(2) { height: 12px; } .wind-bar:nth-child(3) { height: 16px; } .wind-bar:nth-child(4) { height: 10px; }
+
+  .security-row { display: flex; gap: 8px; margin-top: 14px; }
+  .sec-btn {
+    flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--muted); font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s; font-family: 'DM Sans', sans-serif;
+    text-align: center;
+  }
+  .sec-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(79,142,247,0.05); }
+  .sec-btn.armed-home { background: rgba(247,154,79,0.10); border-color: var(--orange); color: var(--orange); }
+  .sec-btn.armed-away { background: rgba(247,95,95,0.10); border-color: var(--red); color: var(--red); }
+  .sec-btn.disarmed { background: rgba(62,207,142,0.10); border-color: var(--green); color: var(--green); }
+  .sec-status { font-size: 22px; font-weight: 700; margin-top: 8px; color: var(--green); }
+  .sec-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .media-card {
+    background: linear-gradient(135deg, #fff9ed 0%, #fff4da 100%);
+    border-color: rgba(247,201,79,0.22);
+  }
+  .media-playing { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+  .album-art {
+    width: 52px; height: 52px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent2), var(--orange));
+    display: flex; align-items: center; justify-content: center; font-size: 22px;
+    flex-shrink: 0;
+  }
+  .track-title { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+  .track-artist { font-size: 12px; color: var(--muted); }
+  .track-room { font-size: 11px; color: #9a6b00; margin-top: 2px; }
+  .media-controls { display: flex; gap: 16px; align-items: center; justify-content: center; }
+  .media-btn {
+    background: none; border: none; color: var(--muted); font-size: 20px;
+    cursor: pointer; transition: color 0.2s; padding: 4px; line-height: 1;
+  }
+  .media-btn:hover { color: var(--text); }
+  .media-btn.play {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--accent2); color: #000; display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+  .media-btn.play:hover { background: #ffd966; }
+  .progress-bar { height: 3px; background: rgba(154,107,0,0.15); border-radius: 2px; margin-top: 14px; }
+  .progress-fill { height: 100%; width: 35%; background: var(--accent2); border-radius: 2px; }
+
+  .info-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  .info-item:last-child { border-bottom: none; }
+  .info-icon { width: 30px; height: 30px; border-radius: 8px; background: var(--panel2); display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+  .info-label { font-size: 13px; flex: 1; }
+  .info-value { font-size: 12px; color: var(--muted); }
+
+  .floorplan { position: relative; border-radius: 10px; overflow: hidden; background: var(--panel2); height: 200px; border: 1px solid var(--border); }
+  .fp-room {
+    position: absolute; border: 1px solid rgba(23,43,77,0.10);
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 4px; cursor: pointer;
+    transition: background 0.3s;
+  }
+  .fp-room:hover { background: rgba(79,142,247,0.05); }
+  .fp-label { font-size: 10px; color: var(--muted); }
+  .fp-temp { font-size: 13px; font-weight: 700; }
+  .fp-bulb { font-size: 16px; transition: filter 0.3s, opacity 0.3s; opacity: 0.45; }
+  .fp-bulb.lit { opacity: 1; filter: drop-shadow(0 0 6px rgba(247,201,79,0.6)); }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(100,116,139,0.25); border-radius: 3px; }
+
+  /* ── Device Status ── */
+  .device-status-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .dev-chip {
+    display:flex; align-items:center; gap:6px;
+    padding:6px 11px; border-radius:20px;
+    font-size:11px; font-weight:500; border:1px solid;
+  }
+  .dev-chip-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+  .dev-chip.online  { background:rgba(22,163,74,0.07); border-color:rgba(22,163,74,0.18); color:var(--green); }
+  .dev-chip.online .dev-chip-dot { background:var(--green); animation:pulse 2s infinite; }
+  .dev-chip.offline { background:rgba(239,68,68,0.07); border-color:rgba(239,68,68,0.18); color:var(--red); }
+  .dev-chip.offline .dev-chip-dot { background:var(--red); }
+  .dev-chip.cloud   { background:rgba(79,142,247,0.07); border-color:rgba(79,142,247,0.18); color:var(--accent); }
+  .dev-chip.cloud .dev-chip-dot { background:var(--accent); animation:pulse 2s infinite; }
+  .dev-chip.sync    { background:rgba(139,92,246,0.07); border-color:rgba(139,92,246,0.18); color:var(--purple); }
+  .dev-chip.sync .dev-chip-dot { background:var(--purple); }
+
+  /* ── Alert Panel ── */
+  .alert-list { display:flex; flex-direction:column; gap:8px; margin-top:4px; }
+  .alert-item {
+    display:flex; align-items:flex-start; gap:10px;
+    padding:10px 12px; border-radius:10px;
+    border:1px solid; font-size:13px;
+  }
+  .alert-item.warn  { background:rgba(249,115,22,0.06); border-color:rgba(249,115,22,0.18); }
+  .alert-item.info  { background:rgba(79,142,247,0.06); border-color:rgba(79,142,247,0.15); }
+  .alert-item.ok    { background:rgba(22,163,74,0.06);  border-color:rgba(22,163,74,0.15);  }
+  .alert-icon { font-size:16px; line-height:1.2; flex-shrink:0; }
+  .alert-body { flex:1; }
+  .alert-msg  { font-weight:500; color:var(--text); line-height:1.35; }
+  .alert-item.warn .alert-msg { color:#c2410c; }
+  .alert-item.info .alert-msg { color:#1d4ed8; }
+  .alert-item.ok   .alert-msg { color:var(--green); }
+  .alert-time { font-size:11px; color:var(--muted); margin-top:2px; }
+  .alert-badge {
+    font-size:10px; font-weight:700; padding:2px 7px; border-radius:10px;
+    background:var(--red); color:#fff; margin-left:6px; vertical-align:middle;
+  }
+
+  /* ── Activity Log ── */
+  .log-list { display:flex; flex-direction:column; gap:0; margin-top:4px; }
+  .log-item {
+    display:flex; align-items:center; gap:10px;
+    padding:8px 0; border-bottom:1px solid var(--border);
+    font-size:12.5px;
+  }
+  .log-item:last-child { border-bottom:none; }
+  .log-time { font-size:11px; color:var(--muted); min-width:58px; flex-shrink:0; font-variant-numeric:tabular-nums; }
+  .log-dot  { width:7px; height:7px; border-radius:50%; background:var(--accent); flex-shrink:0; }
+  .log-dot.green  { background:var(--green); }
+  .log-dot.orange { background:var(--orange); }
+  .log-dot.purple { background:var(--purple); }
+  .log-dot.teal   { background:var(--teal); }
+  .log-msg  { color:var(--text); flex:1; }
+  .log-src  { font-size:10px; color:var(--muted); background:var(--panel2); border:1px solid var(--border); padding:2px 7px; border-radius:8px; flex-shrink:0; }
+
+  /* ── Sensor Cards ── */
+  .sensor-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:4px; }
+  .sensor-item {
+    display:flex; align-items:center; gap:10px;
+    padding:11px 12px; border-radius:10px;
+    border:1px solid var(--border); background:var(--panel2);
+    transition:border-color 0.2s;
+  }
+  .sensor-item:hover { border-color:rgba(79,142,247,0.2); }
+  .sensor-icon { font-size:20px; flex-shrink:0; }
+  .sensor-info { flex:1; }
+  .sensor-name { font-size:11px; color:var(--muted); font-weight:500; text-transform:uppercase; letter-spacing:0.05em; }
+  .sensor-val  { font-size:14px; font-weight:700; margin-top:1px; }
+  .sensor-val.green  { color:var(--green); }
+  .sensor-val.orange { color:var(--orange); }
+  .sensor-val.blue   { color:var(--accent); }
+  .sensor-val.teal   { color:var(--teal); }
+  .sensor-badge {
+    font-size:10px; padding:3px 8px; border-radius:8px; font-weight:600; flex-shrink:0;
+  }
+  .sensor-badge.active { background:rgba(249,115,22,0.12); color:var(--orange); }
+  .sensor-badge.normal { background:rgba(22,163,74,0.10); color:var(--green); }
+  .sensor-badge.closed { background:rgba(79,142,247,0.10); color:var(--accent); }
+
+  /* AWS badge */
+  .aws-tag {
+    font-size:9px; font-weight:700; padding:2px 6px; border-radius:6px;
+    background:rgba(255,153,0,0.12); color:#b45309; border:1px solid rgba(255,153,0,0.25);
+    letter-spacing:0.04em;
+  }
+
+  @keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+  .card { animation: fadeUp 0.4s ease both; }
+  .card:nth-child(1){animation-delay:0.05s}.card:nth-child(2){animation-delay:0.1s}
+  .card:nth-child(3){animation-delay:0.15s}.card:nth-child(4){animation-delay:0.2s}
+  .card:nth-child(5){animation-delay:0.25s}.card:nth-child(6){animation-delay:0.3s}
+  .card:nth-child(7){animation-delay:0.35s}.card:nth-child(8){animation-delay:0.4s}
+
+  .glow-teal { box-shadow: 0 0 0 1px rgba(79,200,247,0.18), 0 14px 34px rgba(79,200,247,0.10); }
+
+  @media(max-width:900px){
+    .grid{grid-template-columns:1fr 1fr;}
+    .card-span2{grid-column:span 1;}
+    .card-full{grid-column:span 2;}
+  }
+  @media(max-width:600px){
+    .grid{grid-template-columns:1fr;}
+    .card-span2,.card-full{grid-column:span 1;}
+    .content{padding:16px;}
+    .header{padding:16px;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="sidebar">
+    <div class="sidebar-logo">ARS</div>
+    <div class="sidebar-icon active" title="Dashboard">⊞</div>
+    <div class="sidebar-icon" title="Energy">⚡</div>
+    <div class="sidebar-icon" title="Security">🔒</div>
+    <div class="sidebar-icon" title="Settings">⚙</div>
+    <div class="sidebar-icon notif" title="Alerts">🔔<span class="notif-dot"></span></div>
+  </aside>
+
+  <div class="main">
+    <header class="header">
+      <div class="header-left">
+        <h1>ARS Smart Home</h1>
+        <p>Good evening — all systems nominal</p>
+      </div>
+      <div class="header-right">
+        <div class="status-chip">Connected</div>
+        <div class="time-chip" id="clock">--:--</div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="grid">
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Lights</span>
+            <span style="font-size:12px;color:var(--muted)" id="lights-on-count">2 on</span>
+          </div>
+          <!-- Device Status -->
+          <div class="device-status-row" id="device-status-row">
+            <div class="dev-chip online"><div class="dev-chip-dot"></div>Hub Online</div>
+            <div class="dev-chip cloud"><div class="dev-chip-dot"></div>Connected to cloud</div>
+            <div class="dev-chip sync" id="last-updated-chip"><div class="dev-chip-dot"></div>Last updated 0s ago</div>
+            <div class="dev-chip offline" id="offline-chip" style="display:none"><div class="dev-chip-dot"></div>Offline</div>
+          </div>
+          <div id="light-list" style="margin-top:10px;"></div>
+        </div>
+
+        <div class="card card-span2">
+          <div class="card-header">
+            <span class="card-title">Energy Distribution Today</span>
+            <span style="font-size:12px;color:var(--green)">↓ 8% vs yesterday</span>
+          </div>
+          <div style="position:relative; height:180px;">
+            <svg width="100%" height="180" viewBox="0 0 500 180" style="position:absolute;inset:0;" id="energy-svg">
+              <line x1="130" y1="55" x2="250" y2="90" stroke="rgba(247,201,79,0.55)" stroke-width="2" stroke-dasharray="4,3"/>
+              <line x1="370" y1="55" x2="250" y2="90" stroke="rgba(247,95,95,0.35)" stroke-width="2" stroke-dasharray="4,3"/>
+              <line x1="130" y1="130" x2="250" y2="90" stroke="rgba(167,139,250,0.45)" stroke-width="2" stroke-dasharray="4,3"/>
+              <line x1="370" y1="130" x2="250" y2="90" stroke="rgba(247,154,79,0.45)" stroke-width="2" stroke-dasharray="4,3"/>
+              <line x1="200" y1="155" x2="250" y2="90" stroke="rgba(62,207,142,0.35)" stroke-width="1.5" stroke-dasharray="3,3"/>
+              <line x1="300" y1="155" x2="250" y2="90" stroke="rgba(79,200,247,0.35)" stroke-width="1.5" stroke-dasharray="3,3"/>
+            </svg>
+
+            <div class="e-node e-solar">
+              <div class="e-circle"><span>☀</span><span class="e-val">7.82</span><span>kWh</span></div>
+              <span class="e-label">Solar</span>
+            </div>
+            <div class="e-node e-gas">
+              <div class="e-circle"><span>🔥</span><span class="e-val">0 m³</span></div>
+              <span class="e-label">Gas</span>
+            </div>
+            <div class="e-node e-grid">
+              <div class="e-circle"><span>⚡</span><span class="e-val" style="font-size:10px">↕2.21</span><span style="font-size:9px">kWh</span></div>
+              <span class="e-label">Grid</span>
+            </div>
+            <div class="e-node e-home">
+              <div class="e-circle"><span>🏠</span><span class="e-val">11.7</span><span>kWh</span></div>
+              <span class="e-label">Home</span>
+            </div>
+            <div class="e-node e-battery">
+              <div class="e-circle"><span style="font-size:14px">🔋</span><span style="font-size:9px">0 kWh</span></div>
+              <span class="e-label" style="font-size:10px">Battery</span>
+            </div>
+            <div class="e-node e-water">
+              <div class="e-circle"><span style="font-size:14px">💧</span><span style="font-size:9px">0 L</span></div>
+              <span class="e-label" style="font-size:10px">Water</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Temperature — Study</span>
+            <span style="font-size:18px">🌡</span>
+          </div>
+          <div class="temp-display">
+            <div class="temp-big">20.9<span class="temp-unit">°C</span></div>
+            <div class="temp-label">Current indoor temperature</div>
+          </div>
+        </div>
+
+        <div class="card card-span2" id="ac-card">
+          <div class="card-header">
+            <span class="card-title">Air Conditioning</span>
+          </div>
+          <div style="display:flex; gap:14px; flex-wrap:wrap;">
+
+            <div class="ac-panel" id="ac-living" style="flex:1;min-width:220px;">
+              <div class="ac-header">
+                <div class="ac-header-left">
+                  <div class="ac-icon">❄</div>
+                  <div>
+                    <div class="ac-name">Living Room</div>
+                    <div class="ac-room">Main floor</div>
+                  </div>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="ac-living-toggle" onchange="toggleAC('living')">
+                  <div class="toggle-track"><div class="toggle-thumb"></div></div>
+                </label>
+              </div>
+              <div class="ac-body">
+                <div class="ac-temp-control">
+                  <button class="ac-btn" onclick="changeTemp('living',-1)">−</button>
+                  <div class="ac-setpoint"><span id="ac-living-temp">23</span><span class="unit">°C</span></div>
+                  <button class="ac-btn" onclick="changeTemp('living',+1)">+</button>
+                </div>
+                <div class="ac-modes">
+                  <button class="ac-mode-btn active" onclick="setMode(this,'living')">Cool</button>
+                  <button class="ac-mode-btn" onclick="setMode(this,'living')">Heat</button>
+                  <button class="ac-mode-btn" onclick="setMode(this,'living')">Fan</button>
+                  <button class="ac-mode-btn" onclick="setMode(this,'living')">Auto</button>
+                </div>
+                <div class="ac-status-bar">
+                  <div class="ac-status-dot"></div>
+                  <span class="ac-status-text">Standby</span>
+                  <div class="ac-wind">
+                    <div class="wind-bar"></div><div class="wind-bar"></div>
+                    <div class="wind-bar"></div><div class="wind-bar"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="ac-panel" id="ac-bedroom" style="flex:1;min-width:220px;">
+              <div class="ac-header">
+                <div class="ac-header-left">
+                  <div class="ac-icon">❄</div>
+                  <div>
+                    <div class="ac-name">Bedroom</div>
+                    <div class="ac-room">Upper floor</div>
+                  </div>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="ac-bedroom-toggle" onchange="toggleAC('bedroom')">
+                  <div class="toggle-track"><div class="toggle-thumb"></div></div>
+                </label>
+              </div>
+              <div class="ac-body">
+                <div class="ac-temp-control">
+                  <button class="ac-btn" onclick="changeTemp('bedroom',-1)">−</button>
+                  <div class="ac-setpoint"><span id="ac-bedroom-temp">21</span><span class="unit">°C</span></div>
+                  <button class="ac-btn" onclick="changeTemp('bedroom',+1)">+</button>
+                </div>
+                <div class="ac-modes">
+                  <button class="ac-mode-btn active" onclick="setMode(this,'bedroom')">Cool</button>
+                  <button class="ac-mode-btn" onclick="setMode(this,'bedroom')">Heat</button>
+                  <button class="ac-mode-btn" onclick="setMode(this,'bedroom')">Fan</button>
+                  <button class="ac-mode-btn" onclick="setMode(this,'bedroom')">Auto</button>
+                </div>
+                <div class="ac-status-bar">
+                  <div class="ac-status-dot"></div>
+                  <span class="ac-status-text">Standby</span>
+                  <div class="ac-wind">
+                    <div class="wind-bar"></div><div class="wind-bar"></div>
+                    <div class="wind-bar"></div><div class="wind-bar"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Floor Plan</span>
+            <span style="font-size:11px;color:var(--muted)">Click rooms</span>
+          </div>
+          <div class="floorplan" id="floorplan">
+            <div class="fp-room" style="left:0;top:0;width:40%;height:50%;background:rgba(255,255,255,0.65)" onclick="fpClick('kitchen')">
+              <div class="fp-bulb" id="fp-kitchen">💡</div>
+              <div class="fp-label">Kitchen</div>
+              <div class="fp-temp">22°</div>
+            </div>
+            <div class="fp-room" style="left:40%;top:0;width:60%;height:50%;background:rgba(255,255,255,0.65)" onclick="fpClick('living')">
+              <div class="fp-bulb" id="fp-living">💡</div>
+              <div class="fp-label">Living Room</div>
+              <div class="fp-temp">21°</div>
+            </div>
+            <div class="fp-room" style="left:0;top:50%;width:40%;height:50%;background:rgba(255,255,255,0.65)" onclick="fpClick('bedroom')">
+              <div class="fp-bulb" id="fp-bedroom">💡</div>
+              <div class="fp-label">Bedroom</div>
+              <div class="fp-temp">20°</div>
+            </div>
+            <div class="fp-room" style="left:40%;top:50%;width:30%;height:50%;background:rgba(255,255,255,0.65)" onclick="fpClick('porch')">
+              <div class="fp-bulb" id="fp-porch">💡</div>
+              <div class="fp-label">Porch</div>
+            </div>
+            <div class="fp-room" style="left:70%;top:50%;width:30%;height:50%;background:rgba(255,255,255,0.65)" onclick="fpClick('garage')">
+              <div class="fp-bulb" id="fp-garage">💡</div>
+              <div class="fp-label">Garage</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sensor Data Cards -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Sensors</span>
+            <span class="aws-tag">AWS IoT Core</span>
+          </div>
+          <div class="sensor-grid" id="sensor-grid">
+            <div class="sensor-item">
+              <div class="sensor-icon">🚶</div>
+              <div class="sensor-info">
+                <div class="sensor-name">Motion Sensor</div>
+                <div class="sensor-val orange" id="motion-val">Active</div>
+              </div>
+              <div class="sensor-badge active" id="motion-badge">Triggered</div>
+            </div>
+            <div class="sensor-item">
+              <div class="sensor-icon">🚪</div>
+              <div class="sensor-info">
+                <div class="sensor-name">Door Sensor</div>
+                <div class="sensor-val blue" id="door-val">Closed</div>
+              </div>
+              <div class="sensor-badge closed" id="door-badge">Secure</div>
+            </div>
+            <div class="sensor-item">
+              <div class="sensor-icon">💧</div>
+              <div class="sensor-info">
+                <div class="sensor-name">Humidity</div>
+                <div class="sensor-val teal" id="humidity-val">57%</div>
+              </div>
+              <div class="sensor-badge normal">Normal</div>
+            </div>
+            <div class="sensor-item">
+              <div class="sensor-icon">🔥</div>
+              <div class="sensor-info">
+                <div class="sensor-name">Smoke Sensor</div>
+                <div class="sensor-val green" id="smoke-val">Normal</div>
+              </div>
+              <div class="sensor-badge normal" id="smoke-badge">Clear</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card media-card">
+          <div class="card-header">
+            <span class="card-title" style="color:#9a6b00">Now Playing</span>
+            <span style="font-size:11px;color:var(--muted)">Family room</span>
+          </div>
+          <div class="media-playing">
+            <div class="album-art">🎸</div>
+            <div>
+              <div class="track-title">I Wasn't Born To Follow</div>
+              <div class="track-artist">The Byrds</div>
+              <div class="track-room">📺 Family Room · TV</div>
+            </div>
+          </div>
+          <div class="media-controls">
+            <button class="media-btn" id="prev-btn" onclick="changeTrack(-1)">⏮</button>
+            <button class="media-btn play" id="play-btn" onclick="togglePlay()">▶</button>
+            <button class="media-btn" id="next-btn" onclick="changeTrack(1)">⏭</button>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Security</span>
+          </div>
+          <div class="sec-status" id="sec-status">Disarmed</div>
+          <div class="sec-sub" id="sec-sub">All sensors nominal</div>
+          <div class="security-row">
+            <button class="sec-btn" id="btn-arm-home" onclick="armSecurity('home')">Arm home</button>
+            <button class="sec-btn" id="btn-arm-away" onclick="armSecurity('away')">Arm away</button>
+            <button class="sec-btn disarmed" id="btn-disarm" onclick="armSecurity('disarm')">Disarm</button>
+          </div>
+        </div>
+
+        <!-- Alert / Notification Panel -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Alerts <span class="alert-badge" id="alert-count">3</span></span>
+            <span class="aws-tag">AWS Lambda</span>
+          </div>
+          <div class="alert-list" id="alert-list">
+            <div class="alert-item warn">
+              <div class="alert-icon">🚶</div>
+              <div class="alert-body">
+                <div class="alert-msg">Motion detected at front door</div>
+                <div class="alert-time">2 min ago · IoT Core trigger</div>
+              </div>
+            </div>
+            <div class="alert-item info">
+              <div class="alert-icon">💡</div>
+              <div class="alert-body">
+                <div class="alert-msg">Living room light turned on</div>
+                <div class="alert-time">5 min ago · Lambda function</div>
+              </div>
+            </div>
+            <div class="alert-item warn">
+              <div class="alert-icon">🌡</div>
+              <div class="alert-body">
+                <div class="alert-msg">Temperature exceeded 25°C threshold</div>
+                <div class="alert-time">12 min ago · CloudWatch alarm</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- User Activity Log -->
+        <div class="card card-span2">
+          <div class="card-header">
+            <span class="card-title">Activity Log</span>
+            <span class="aws-tag">DynamoDB · S3</span>
+          </div>
+          <div class="log-list" id="log-list">
+            <div class="log-item">
+              <div class="log-time" id="log-t1">10:34 PM</div>
+              <div class="log-dot teal"></div>
+              <div class="log-msg">Temperature updated — Study: 20.9°C</div>
+              <div class="log-src">IoT Core</div>
+            </div>
+            <div class="log-item">
+              <div class="log-time" id="log-t2">10:32 PM</div>
+              <div class="log-dot orange"></div>
+              <div class="log-msg">Garage light turned off</div>
+              <div class="log-src">Lambda</div>
+            </div>
+            <div class="log-item">
+              <div class="log-time" id="log-t3">10:31 PM</div>
+              <div class="log-dot green"></div>
+              <div class="log-msg">Kitchen light turned on</div>
+              <div class="log-src">Lambda</div>
+            </div>
+            <div class="log-item">
+              <div class="log-time" id="log-t4">10:28 PM</div>
+              <div class="log-dot"></div>
+              <div class="log-msg">AC — Living Room set to Cool 23°C</div>
+              <div class="log-src">DynamoDB</div>
+            </div>
+            <div class="log-item">
+              <div class="log-time" id="log-t5">10:25 PM</div>
+              <div class="log-dot purple"></div>
+              <div class="log-msg">Security system disarmed</div>
+              <div class="log-src">S3 log</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  document.getElementById('clock').textContent = h + ':' + m;
+}
+updateClock(); setInterval(updateClock, 10000);
+
+const lights = [
+  { id: 'kitchen',   name: 'Kitchen Lights',     icon: '🔆', on: true  },
+  { id: 'living',    name: 'Living Room Lights',  icon: '🔆', on: true  },
+  { id: 'porch',     name: 'Porch Lights',        icon: '🔆', on: false },
+  { id: 'garage',    name: 'Garage Lights',       icon: '🔆', on: false },
+];
+
+function renderLights() {
+  const list = document.getElementById('light-list');
+  list.innerHTML = '';
+  lights.forEach(l => {
+    const item = document.createElement('div');
+    item.className = 'light-item' + (l.on ? ' on' : '');
+    item.innerHTML = `
+      <div class="bulb-icon">${l.on ? '💡' : '🔌'}</div>
+      <span class="light-name">${l.name}</span>
+      <label class="toggle">
+        <input type="checkbox" ${l.on ? 'checked' : ''} onchange="toggleLight('${l.id}', this.checked)">
+        <div class="toggle-track"><div class="toggle-thumb"></div></div>
+      </label>`;
+    list.appendChild(item);
+    const fp = document.getElementById('fp-' + l.id);
+    if (fp) fp.className = 'fp-bulb' + (l.on ? ' lit' : '');
+  });
+  const onCount = lights.filter(l => l.on).length;
+  document.getElementById('lights-on-count').textContent = onCount + ' on';
+}
+function toggleLight(id, state) {
+  const l = lights.find(x => x.id === id);
+  if (l) { l.on = state; renderLights(); }
+}
+function fpClick(id) {
+  const l = lights.find(x => x.id === id);
+  if (l) { l.on = !l.on; renderLights(); }
+}
+renderLights();
+
+const acState = {
+  living:  { on: false, temp: 23 },
+  bedroom: { on: false, temp: 21 },
+};
+function toggleAC(room) {
+  const chk = document.getElementById('ac-' + room + '-toggle');
+  acState[room].on = chk.checked;
+  const panel = document.getElementById('ac-' + room);
+  panel.classList.toggle('ac-on', acState[room].on);
+  const statusText = panel.querySelector('.ac-status-text');
+  statusText.textContent = acState[room].on ? 'Running' : 'Standby';
+  if (acState[room].on) {
+    panel.closest('.card').classList.add('glow-teal');
+  } else {
+    if (!acState.living.on && !acState.bedroom.on) {
+      panel.closest('.card').classList.remove('glow-teal');
+    }
+  }
+}
+function changeTemp(room, delta) {
+  acState[room].temp = Math.max(16, Math.min(30, acState[room].temp + delta));
+  document.getElementById('ac-' + room + '-temp').textContent = acState[room].temp;
+}
+function setMode(btn, room) {
+  const panel = document.getElementById('ac-' + room);
+  panel.querySelectorAll('.ac-mode-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function armSecurity(mode) {
+  const statusEl = document.getElementById('sec-status');
+  const subEl = document.getElementById('sec-sub');
+  document.querySelectorAll('.sec-btn').forEach(b => {
+    b.classList.remove('armed-home','armed-away','disarmed');
+  });
+  if (mode === 'home') {
+    statusEl.textContent = 'Armed — Home';
+    statusEl.style.color = 'var(--orange)';
+    subEl.textContent = 'Perimeter sensors active';
+    document.getElementById('btn-arm-home').classList.add('armed-home');
+  } else if (mode === 'away') {
+    statusEl.textContent = 'Armed — Away';
+    statusEl.style.color = 'var(--red)';
+    subEl.textContent = 'All sensors + motion active';
+    document.getElementById('btn-arm-away').classList.add('armed-away');
+  } else {
+    statusEl.textContent = 'Disarmed';
+    statusEl.style.color = 'var(--green)';
+    subEl.textContent = 'All sensors nominal';
+    document.getElementById('btn-disarm').classList.add('disarmed');
+  }
+}
+
+const tracks = [
+  { title: "I Wasn't Born To Follow", artist: "The Byrds", emoji: "🎸" },
+  { title: "Hotel California", artist: "Eagles", emoji: "🎵" },
+  { title: "Bohemian Rhapsody", artist: "Queen", emoji: "🎤" },
+  { title: "Stairway to Heaven", artist: "Led Zeppelin", emoji: "🎸" },
+];
+let currentTrack = 0, playing = true, progressVal = 35;
+function renderTrack() {
+  const t = tracks[currentTrack];
+  document.querySelector('.track-title').textContent = t.title;
+  document.querySelector('.track-artist').textContent = t.artist;
+  document.querySelector('.album-art').textContent = t.emoji;
+}
+function togglePlay() {
+  playing = !playing;
+  document.getElementById('play-btn').textContent = playing ? '⏸' : '▶';
+}
+function changeTrack(d) {
+  currentTrack = (currentTrack + d + tracks.length) % tracks.length;
+  progressVal = 0;
+  renderTrack();
+}
+setInterval(() => {
+  if (playing) {
+    progressVal = Math.min(100, progressVal + 0.1);
+    if (progressVal >= 100) { progressVal = 0; changeTrack(1); }
+    document.getElementById('progress').style.width = progressVal + '%';
+  }
+}, 300);
+
+// ── Device Status: last updated timer ──
+let lastUpdatedSec = 0;
+function tickLastUpdated() {
+  lastUpdatedSec++;
+  const chip = document.getElementById('last-updated-chip');
+  if (chip) {
+    const t = lastUpdatedSec < 60
+      ? lastUpdatedSec + 's ago'
+      : Math.floor(lastUpdatedSec / 60) + ' min ago';
+    chip.innerHTML = `<div class="dev-chip-dot"></div>Last updated ${t}`;
+  }
+}
+setInterval(tickLastUpdated, 1000);
+
+// Reset timer when lights are toggled
+const _origToggleLight = toggleLight;
+function toggleLight(id, state) {
+  lastUpdatedSec = 0;
+  _origToggleLight(id, state);
+}
+
+// ── Sensor simulation (gentle randomisation) ──
+let humidity = 57, smokeNormal = true, motionActive = true, doorClosed = true;
+function updateSensors() {
+  humidity = Math.max(40, Math.min(80, humidity + (Math.random() > 0.5 ? 1 : -1)));
+  document.getElementById('humidity-val').textContent = humidity + '%';
+
+  // Randomly toggle motion every ~20s
+  if (Math.random() < 0.05) {
+    motionActive = !motionActive;
+    document.getElementById('motion-val').textContent = motionActive ? 'Active' : 'No motion';
+    const mb = document.getElementById('motion-badge');
+    mb.textContent = motionActive ? 'Triggered' : 'Clear';
+    mb.className = 'sensor-badge ' + (motionActive ? 'active' : 'normal');
+    document.getElementById('motion-val').className = 'sensor-val ' + (motionActive ? 'orange' : 'green');
+    if (motionActive) appendLog('Motion detected at front door', 'IoT Core', 'orange', 'alert');
+  }
+}
+setInterval(updateSensors, 3000);
+
+// ── Activity log: real-time timestamps ──
+function formatLogTime(minsAgo) {
+  const d = new Date(Date.now() - minsAgo * 60000);
+  const h = String(d.getHours()).padStart(2,'0');
+  const m = String(d.getMinutes()).padStart(2,'0');
+  return h + ':' + m;
+}
+document.getElementById('log-t1').textContent = formatLogTime(0);
+document.getElementById('log-t2').textContent = formatLogTime(2);
+document.getElementById('log-t3').textContent = formatLogTime(3);
+document.getElementById('log-t4').textContent = formatLogTime(6);
+document.getElementById('log-t5').textContent = formatLogTime(9);
+
+function appendLog(msg, src, dotClass, type) {
+  const list = document.getElementById('log-list');
+  const item = document.createElement('div');
+  item.className = 'log-item';
+  item.style.animation = 'fadeUp 0.3s ease both';
+  const now = new Date();
+  item.innerHTML = `
+    <div class="log-time">${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}</div>
+    <div class="log-dot ${dotClass||''}"></div>
+    <div class="log-msg">${msg}</div>
+    <div class="log-src">${src}</div>`;
+  list.insertBefore(item, list.firstChild);
+  if (list.children.length > 8) list.removeChild(list.lastChild);
+  // bump alert count
+  if (type === 'alert') {
+    const badge = document.getElementById('alert-count');
+    badge.textContent = parseInt(badge.textContent) + 1;
+  }
+}
+
+// Hook toggleLight to log events
+const _origRender = renderLights;
+renderLights = function() {
+  _origRender();
+};
+const _origToggle = toggleLight;
+toggleLight = function(id, state) {
+  lastUpdatedSec = 0;
+  const label = lights.find(x=>x.id===id)?.name || id;
+  appendLog(`${label} turned ${state ? 'on' : 'off'}`, 'Lambda', state ? 'green' : 'orange');
+  const l = lights.find(x => x.id === id);
+  if (l) { l.on = state; renderLights(); }
+};
+fpClick = function(id) {
+  const l = lights.find(x => x.id === id);
+  if (l) { l.on = !l.on; renderLights();
+    appendLog(`${l.name} turned ${l.on ? 'on' : 'off'} via floor plan`, 'Lambda', l.on ? 'green' : 'orange');
+    lastUpdatedSec = 0;
+  }
+};
+</script>
+</body>
+</html>
